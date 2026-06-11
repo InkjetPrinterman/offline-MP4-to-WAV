@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline MP4 to WAV Converter</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 480px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+
+        p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 2rem;
+        }
+
+        .drop-zone {
+            border: 2px dashed #475569;
+            border-radius: 12px;
+            padding: 2.5rem 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--accent-color);
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .drop-zone svg {
+            width: 48px;
+            height: 48px;
+            fill: none;
+            stroke: var(--text-muted);
+            margin-bottom: 1rem;
+            transition: stroke 0.2s ease;
+        }
+
+        .drop-zone:hover svg {
+            stroke: var(--accent-color);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .status-container {
+            margin-top: 1.5rem;
+            display: none;
+        }
+
+        .status-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+        }
+
+        .progress-bar {
+            height: 6px;
+            width: 100%;
+            background-color: #334155;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background-color: var(--accent-color);
+            transition: width 0.1s ease;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent-color);
+            color: #0f172a;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            text-decoration: none;
+            margin-top: 1.5rem;
+            cursor: pointer;
+            border: none;
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: background-color 0.2s ease;
+            display: none;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Extract Audio to WAV</h1>
+    <p>100% offline, private, and local container extraction.</p>
+
+    <label for="file-input" class="drop-zone" id="drop-zone">
+        <svg viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+        </svg>
+        <div style="font-weight: 500; margin-bottom: 0.25rem;">Choose an MP4 file</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">or drag and drop it here</div>
+        <input type="file" id="file-input" accept="video/mp4,video/x-m4v,video/*">
+    </label>
+
+    <div class="status-container" id="status-container">
+        <div class="status-text" id="status-text">Reading file...</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+    </div>
+
+    <a id="download-btn" class="btn" download="extracted_audio.wav">Download .WAV File</a>
+</div>
+
+<script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const statusContainer = document.getElementById('status-container');
+    const statusText = document.getElementById('status-text');
+    const progressFill = document.getElementById('progress-fill');
+    const downloadBtn = document.getElementById('download-btn');
+
+    // Drag and drop handlers
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length) handleFile(files[0]);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    function updateStatus(text, progress) {
+        statusContainer.style.display = 'block';
+        statusText.textContent = text;
+        progressFill.style.width = `${progress}%`;
+    }
+
+    function handleFile(file) {
+        downloadBtn.style.display = 'none';
+        updateStatus('Reading video file into memory...', 20);
+
+        const reader = new FileReader();
+        
+        reader.onload = async function(e) {
+            updateStatus('Decoding MP4 audio track (this can take a moment)...', 50);
+            
+            try {
+                // AudioContext safely demuxes and decodes typical browser-supported formats (like AAC in MP4)
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const arrayBuffer = e.target.result;
+                
+                audioCtx.decodeAudioData(arrayBuffer, function(audioBuffer) {
+                    updateStatus('Encoding to 16-bit PCM WAV...', 80);
+                    
+                    // Run the encoder slightly deferred to let UI update
+                    setTimeout(() => {
+                        const wavBlob = bufferToWav(audioBuffer);
+                        const url = URL.createObjectURL(wavBlob);
+                        
+                        downloadBtn.href = url;
+                        // Name the output file based on original file name
+                        const originalName = file.name.substring(0, file.name.lastIndexOf('.')) || 'audio';
+                        downloadBtn.setAttribute('download', `${originalName}.wav`);
+                        
+                        updateStatus('Conversion complete!', 100);
+                        downloadBtn.style.display = 'inline-flex';
+                    }, 50);
+                    
+                }, function(err) {
+                    updateStatus('Error decoding audio. Make sure it is a valid MP4 with an audio track.', 0);
+                    console.error(err);
+                });
+            } catch (err) {
+                updateStatus('An error occurred during processing.', 0);
+                console.error(err);
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+    }
+
+    // RIFF WAV standard encoder
+    function bufferToWav(buffer) {
+        let numOfChan = buffer.numberOfChannels,
+            sampleRate = buffer.sampleRate,
+            format = 1, // 1 = Raw uncompressed PCM
+            bitDepth = 16;
+        
+        let result;
+        if (numOfChan === 2) {
+            result = interleave(buffer.getChannelData(0), buffer.getChannelData(1));
+        } else {
+            result = buffer.getChannelData(0); // Mono
+        }
+        
+        let bufferArr = new ArrayBuffer(44 + result.length * 2);
+        let view = new DataView(bufferArr);
+        
+        /* RIFF identifier */
+        writeString(view, 0, 'RIFF');
+        /* file length */
+        view.setUint32(4, 36 + result.length * 2, true);
+        /* RIFF type */
+        writeString(view, 8, 'WAVE');
+        /* format chunk identifier */
+        writeString(view, 12, 'fmt ');
+        /* format chunk length */
+        view.setUint32(16, 16, true);
+        /* sample format (raw) */
+        view.setUint16(20, format, true);
+        /* channel count */
+        view.setUint16(22, numOfChan, true);
+        /* sample rate */
+        view.setUint32(24, sampleRate, true);
+        /* byte rate (sample rate * block align) */
+        view.setUint32(28, sampleRate * numOfChan * (bitDepth / 8), true);
+        /* block align (channel count * bytes per sample) */
+        view.setUint16(32, numOfChan * (bitDepth / 8), true);
+        /* bits per sample */
+        view.setUint16(34, bitDepth, true);
+        /* data chunk identifier */
+        writeString(view, 36, 'data');
+        /* data chunk length */
+        view.setUint32(40, result.length * 2, true);
+        
+        // Write the PCM audio samples
+        floatTo16BitPCM(view, 44, result);
+        
+        return new Blob([view], { type: 'audio/wav' });
+    }
+
+    function interleave(inputL, inputR) {
+        let length = inputL.length + inputR.length;
+        let result = new Float32Array(length);
+        let index = 0, inputIndex = 0;
+        
+        while (index < length) {
+            result[index++] = inputL[inputIndex];
+            result[index++] = inputR[inputIndex];
+            inputIndex++;
+        }
+        return result;
+    }
+
+    function floatTo16BitPCM(output, offset, input) {
+        for (let i = 0; i < input.length; i++, offset += 2) {
+            let s = Math.max(-1, Math.min(1, input[i]));
+            output.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+    }
+
+    function writeString(view, offset, string) {
+        for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+        }
+    }
+</script>
+</body>
+</html>
